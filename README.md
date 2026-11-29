@@ -157,5 +157,3 @@ Never commit real credentials. If the existing `api_keys.env` contains real secr
 - [Serper](https://serper.dev/)
 - [OpenAI API](https://platform.openai.com/docs/)
 - [X API](https://docs.x.com/)
-
-Source: workflow definitions in the repository's `main` branch, commit `d58df8c`. Production controls above are recommendations, not claims of implementation. No license file was identified in the inspected tree; confirm licensing before redistribution.
