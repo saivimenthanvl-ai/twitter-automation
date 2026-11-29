@@ -1,0 +1,210 @@
+{
+  "name": "X News Poster - @cypherfyve",
+  "id": "FrvptaY26SPLEtKT",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "hours", "hoursInterval": 4 }]
+        }
+      },
+      "id": "c1c1c1c1-0000-4000-8000-000000000001",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-2240, 112]
+    },
+    {
+      "parameters": {
+        "url": "https://hn.algolia.com/api/v1/search?query=artificial+intelligence&tags=story&hitsPerPage=15",
+        "options": {}
+      },
+      "id": "c1c1c1c1-0000-4000-8000-000000000002",
+      "name": "Fetch HN AI/ML",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-2016, 112]
+    },
+    {
+      "parameters": {
+        "url": "https://hn.algolia.com/api/v1/search?query=transformer+model&tags=story&hitsPerPage=15",
+        "options": {}
+      },
+      "id": "c1c1c1c1-0000-4000-8000-000000000003",
+      "name": "Fetch HN ML Methods",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-2016, 332]
+    },
+    {
+      "parameters": {
+        "url": "https://hn.algolia.com/api/v1/search?query=AI+model&tags=story&hitsPerPage=15",
+        "options": {}
+      },
+      "id": "c1c1c1c1-0000-4000-8000-000000000004",
+      "name": "Fetch HN Product/LLM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-2016, 552]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://google.serper.dev/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "Content-Type", "value": "application/json" }] },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({q: 'artificial intelligence model update OR new LLM OR machine learning method OR language model release OR AI model in 2026 OR newest AI article',num: 10,type:'news'}) }}",
+        "options": {}
+      },
+      "id": "c1c1c1c1-0000-4000-8000-000000000005",
+      "name": "Fetch Google AI News",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-2016, 772],
+      "credentials": { "httpHeaderAuth": { "id": "SERPER_HEADER_AUTH_ID", "name": "Serper Header Auth" } }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Merge, deduplicate, and keep the freshest AI/ML items\n\nfunction gather(json) {\n  // Serper news hits\n  if (json?.news?.length) {\n    return json.news.map((n) => ({\n      title: n.title,\n      link: n.link,\n      source: 'Google News',\n      publishedAt: n.date || new Date().toISOString(),\n    }));\n  }\n\n  // Hacker News Algolia API response\n  if (json?.hits?.length) {\n    return json.hits.map((hit) => ({\n      title: String(hit.title || '').replace(/\\s+/g, ' ').trim(),\n      link: 'https://news.ycombinator.com/item?id=' + hit.objectID,\n      source: 'Hacker News',\n      publishedAt: hit.created_at || new Date().toISOString(),\n    }));\n  }\n\n  // Fallback: try old RSS format\n  const items = json?.items ?? json?.item ?? [];\n  return items.map((it) => ({\n    title: String(it.title || '').replace(/\\s+/g, ' ').trim(),\n    link: it.link || '',\n    source: 'Hacker News',\n    publishedAt: it.pubDate ? new Date(it.pubDate).toISOString() : new Date().toISOString(),\n  }));\n}\n\nconst all = [];\nconst seen = new Map();\n\nfor (const input of $input.all()) {\n  const json = input.json;\n  if (!json) continue;\n  for (const item of gather(json)) {\n    if (!item.link) continue;\n    const key = item.link + '|' + item.title.toLowerCase();\n    if (seen.has(key)) continue;\n    seen.set(key, item);\n    all.push(item);\n  }\n}\n\n// Prefer the most recent\nconst withTime = all.map((x) => ({ x, t: new Date(x.publishedAt).getTime() }));\nwithTime.sort((a, b) => b.t - a.t);\n\nreturn withTime.slice(0, 8).map((o) => ({ json: o.x }));"
+      },
+      "id": "c1c1c1c1-0000-4000-8000-000000000006",
+      "name": "Merge & Rank News",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-1792, 112]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://google.serper.dev/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "Content-Type", "value": "application/json" }] },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({q: $json.title + ' technical meaning limitations caveats',num:3,type:'news'}) }}",
+        "options": {}
+      },
+      "id": "c1c1c1c1-0000-4000-8000-000000000007",
+      "name": "Fetch Context",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-1568, 112],
+      "credentials": { "httpHeaderAuth": { "id": "SERPER_HEADER_AUTH_ID", "name": "Serper Header Auth" } }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [{ "name": "Content-Type", "value": "application/json" }] },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  model: 'gpt-4o-mini',\n  messages: [\n    {\n      role: 'system',\n      content: 'You are the snarky-but-accurate tech writer for the X account @cypherfyve.\\nRules:\\n- Write ONE tweet.\\n- Tone: sarcastic, witty, slightly cynical but not cruel, people should understand the logic of the news.\\n- Max 1 hashtag only.\\n- Plain text only, no markdown, no quote marks.\\n- Always end with the source link.\\n- Under 260 characters total.\\n- Explain WHY the news matters, not just WHAT it is.\\n- If the news is about chips, training, benchmarks, safety, licensing, or releases, connect it to the real-world impact.\\n'\n    },\n    {\n      role: 'user',\n      content: 'News item:\\nTitle: ' + $json.title + '\\n\\nExtra context (if any):\\n' + ($json.context_summaries || '') + '\\n\\nLink: ' + $json.link + '\\nSource: ' + $json.source + '\\nWrite one tweet.'\n    }\n  ],\n  max_tokens: 140,\n  temperature: 0.85\n}) }}",
+        "options": {}
+      },
+      "id": "c1c1c1c1-0000-4000-8000-000000000008",
+      "name": "AI Write Tweet",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-1344, 112],
+      "credentials": { "httpHeaderAuth": { "id": "OPENAI_HEADER_AUTH_ID", "name": "OpenAI Header Auth" } }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Clamp and return the tweet text for posting\nconst ai = $input.first().json;\nlet text = ai?.choices?.[0]?.message?.content || '';\ntext = text.trim().replace(/^\"|\"$/g, '').replace(/\n/g, ' ').trim();\nif (text.length > 280) text = text.slice(0, 277) + '...';\n\nreturn [{ json: {\n  tweet_text: text,\n  char_count: text.length,\n  source_title: $('Merge & Rank News').item.json.title,\n  source_link: $('Merge & Rank News').item.json.link,\n  source: $('Merge & Rank News').item.json.source,\n  raw_context: $('Fetch Context').item.json || {},\n} }];"
+      },
+      "id": "c1c1c1c1-0000-4000-8000-000000000009",
+      "name": "Prepare Tweet",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-1120, 112]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.twitter.com/2/tweets",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.tweet_text }) }}",
+        "options": {}
+      },
+      "id": "c1c1c1c1-0000-4000-8000-00000000000a",
+      "name": "Post to X",
+      "type": "n8n-nodes-base.x",
+      "typeVersion": 1,
+      "position": [-896, 112],
+      "notes": "Posting as @cypherfyve requires OAuth 1.0a (user-context). Create an X (Twitter) OAuth 1.0a credential in n8n with api_key + api_secret + access_token + access_token_secret, and attach it to this node. App-only Bearer tokens cannot post as a user.",
+      "credentials": { "xOAuth1": { "id": "X_OAUTH1_ID", "name": "X (Twitter) OAuth 1.0a" } }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            { "leftValue": "={{ $json.errors }}", "rightValue": "", "operator": { "type": "string", "operation": "exists", "singleValue": true } }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c1c1c1c1-0000-4000-8000-00000000000b",
+      "name": "Has Errors?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [-672, 112]
+    },
+    {
+      "parameters": { "amount": 5, "unit": "minutes" },
+      "id": "c1c1c1c1-0000-4000-8000-00000000000c",
+      "name": "Wait & Retry",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [-448, 112],
+      "webhookId": "retry-wait-0004"
+    },
+    {
+      "parameters": {},
+      "id": "c1c1c1c1-0000-4000-8000-00000000000d",
+      "name": "Log Result",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [-448, 240]
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": { "main": [[{ "node": "Fetch HN AI/ML", "type": "main", "index": 0 }]] },
+    "Fetch HN AI/ML": { "main": [[{ "node": "Merge & Rank News", "type": "main", "index": 0 }]] },
+    "Fetch HN ML Methods": { "main": [[{ "node": "Merge & Rank News", "type": "main", "index": 0 }]] },
+    "Fetch HN Product/LLM": { "main": [[{ "node": "Merge & Rank News", "type": "main", "index": 0 }]] },
+    "Fetch Google AI News": { "main": [[{ "node": "Merge & Rank News", "type": "main", "index": 0 }]] },
+    "Merge & Rank News": { "main": [[{ "node": "Fetch Context", "type": "main", "index": 0 }]] },
+    "Fetch Context": { "main": [[{ "node": "AI Write Tweet", "type": "main", "index": 0 }]] },
+    "AI Write Tweet": { "main": [[{ "node": "Prepare Tweet", "type": "main", "index": 0 }]] },
+    "Prepare Tweet": { "main": [[{ "node": "Post to X", "type": "main", "index": 0 }]] },
+    "Post to X": { "main": [[{ "node": "Has Errors?", "type": "main", "index": 0 }]] },
+    "Has Errors?": {
+      "main": [
+        [{ "node": "Wait & Retry", "type": "main", "index": 0 }],
+        [{ "node": "Log Result", "type": "main", "index": 0 }]
+      ]
+    },
+    "Wait & Retry": { "main": [[{ "node": "Post to X", "type": "main", "index": 0 }]] },
+    "Log Result": { "main": [[]] }
+  },
+  "pinData": {},
+  "meta": { "instanceId": "cypherfyve-scraper-snark-001" },
+  "active": true
+}
