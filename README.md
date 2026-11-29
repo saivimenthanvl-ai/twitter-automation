@@ -19,81 +19,11 @@ An n8n workflow that collects AI/ML news, ranks recent stories, drafts concise p
 
 ## System architecture
 
-The workflow runs as seven layers. Open [architecture.html](./architecture.html) locally for the standalone, responsive version of this diagram (light/dark mode and print support). GitHub's file viewer may show the HTML source instead of rendering it, which is why the same diagram is kept here in Mermaid.
+![X News Poster architecture](./twitter-automation/docs/architecture.svg)
 
-```mermaid
-flowchart TD
-    subgraph L1["1 · Scheduling"]
-        S["Schedule Trigger<br/>every 4 hours"]
-    end
+[View the full-size architecture diagram](./twitter-automation/docs/architecture.svg).
 
-    subgraph L2["2 · Acquisition"]
-        HN1["Hacker News Algolia<br/>AI/ML"]
-        HN2["Hacker News Algolia<br/>transformer models"]
-        HN3["Hacker News Algolia<br/>AI models"]
-        SG["Serper: Google News<br/>full variant only"]
-    end
-
-    subgraph L3["3 · Processing · JavaScript Code node"]
-        R["Merge and Rank News<br/>normalize, dedupe by link and title,<br/>rank by date, keep up to 8"]
-    end
-
-    subgraph L4["4 · Enrichment · full variant only"]
-        C["Fetch Context<br/>Serper search for context and caveats"]
-    end
-
-    subgraph L5["5 · Generation"]
-        A["AI Write Tweet<br/>OpenAI gpt-4o-mini<br/>prompt targets under 260 characters"]
-    end
-
-    subgraph L6["6 · Formatting and publication"]
-        P["Prepare Tweet<br/>extract text, clean, truncate to 280,<br/>attach source metadata"]
-        X["Post to X<br/>POST /2/tweets"]
-    end
-
-    subgraph L7["7 · Outcome"]
-        E{"Has errors?"}
-        W["Wait 5 minutes"]
-        N["Log Result<br/>no-op, terminal"]
-    end
-
-    S --> HN1
-    S -. "not wired in exports" .-> HN2
-    S -. "not wired in exports" .-> HN3
-    S -. "not wired in exports" .-> SG
-
-    HN1 --> R
-    HN2 --> R
-    HN3 --> R
-    SG --> R
-
-    R --> C
-    R -. "HN-only variant skips enrichment" .-> A
-    C --> A
-    A --> P
-    P --> X
-    X --> E
-    E -- "Yes" --> W
-    W -- "retry" --> X
-    E -- "No" --> N
-
-    classDef trig fill:#ece6ff,stroke:#7c5ce6,color:#1f2328
-    classDef src fill:#dbeafe,stroke:#1f6feb,color:#1f2328
-    classDef proc fill:#d5f5ef,stroke:#0f9488,color:#1f2328
-    classDef ai fill:#fdecc8,stroke:#b86e00,color:#1f2328
-    classDef pub fill:#e6ebf2,stroke:#5b6b82,color:#1f2328
-    classDef ok fill:#d7f3de,stroke:#1a7f37,color:#1f2328
-    classDef err fill:#ffdfe0,stroke:#cf222e,color:#1f2328
-    class S trig
-    class HN1,HN2,HN3,SG src
-    class R,P proc
-    class C,A ai
-    class X,E pub
-    class N ok
-    class W err
-```
-
-**How to read it:** solid arrows are declared connections. Dashed arrows are either missing trigger wiring or the alternative (HN-only) path. Google News and context retrieval exist only in the full variant.
+**How to read it:** The diagram illustrates the workflow layers and intended publishing path. See [Known wiring gaps](#known-wiring-gaps) for limitations in the exported configuration; runtime execution has not been verified.
 
 ## Layer-by-layer behavior
 
@@ -229,6 +159,8 @@ flowchart TD
 ├── architecture.html                 # Standalone layered diagram
 └── twitter-automation/
     ├── package.json
+    ├── docs/
+    │   └── architecture.svg
     └── n8n/
         ├── README.md
         ├── api_keys.env               # Existing tracked file; review for secrets
