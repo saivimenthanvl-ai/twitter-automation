@@ -99,47 +99,6 @@ flowchart LR
 
 The controls below are recommendations, not claims of implementation. The target adds explicit fan-in, persistent state, validation, a review queue and bounded retries.
 
-```mermaid
-flowchart TD
-    subgraph T1["Ingest"]
-        S["Scheduler"] --> F["Parallel fetch and explicit merge"]
-        F --> N["Normalize and validate"]
-    end
-    subgraph T2["Select"]
-        D["Persistent deduplication"]
-        R["Rank and enrich"]
-    end
-    subgraph T3["Generate and validate"]
-        A["LLM generation"]
-        V{"Content and source validation"}
-    end
-    subgraph T4["Deliver"]
-        O["Durable outbox"]
-        X["X API"]
-        T{"Outcome"}
-        B["Bounded backoff"]
-    end
-    subgraph T5["Record"]
-        P["Persist post ID"]
-        Q["Review queue"]
-        M["Metrics and audit logs"]
-    end
-    DB[("Persistent state")]
-
-    N --> D --> R --> A --> V
-    V -- "Reject" --> Q
-    V -- "Pass" --> O
-    O --> X --> T
-    T -- "Confirmed success" --> P
-    T -- "Transient failure" --> B --> O
-    T -- "Permanent or ambiguous" --> Q
-    P --> M
-    Q --> M
-    D --- DB
-    O --- DB
-    P --- DB
-```
-
 | Priority | Control | Acceptance criterion |
 | --- | --- | --- |
 | P0 | Secrets | No real keys in tracked files; rotate any exposed credentials |
